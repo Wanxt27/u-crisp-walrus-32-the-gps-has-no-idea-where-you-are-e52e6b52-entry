@@ -1,23 +1,24 @@
-// The GPS Has No Idea Where You Are — entry program (v1).
+// The GPS Has No Idea Where You Are — entry program (v2).
 //
 // Writes a single original GPS one-liner to $OUTPUT_DIR/entry.txt
-// (default /output). The line is a GPS unit, calm and cheerful,
-// admitting it has been guessing since the second roundabout while
-// its confidence has never been higher — the laugh comes from the
-// situation and the machine's cheerful confidence, not from a
-// "recalculating" gag.
+// (default /output). The line flips the usual GPS role: the unit
+// cheerfully admits it has been following the driver for twenty
+// minutes, judges the driver's instincts as good as its own, and
+// suggests they find out together what is down the next turn —
+// the laugh comes from the situation and the machine's cheerful
+// confidence, not from a "recalculating" gag.
 //
-// v1 validates the line, writes it with one trailing newline, and
-// verifies the written file by read-back: gate 1-200 chars, single
-// line, not only whitespace, byte length agrees with char length
-// (pure ASCII line).
+// v2 restructures the checks: validation is a single function that
+// collects every problem with the line, the written file is re-read
+// and checked for exactly one trailing newline, and the byte length
+// is verified to agree with the character length (pure ASCII line).
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 const LINE =
-  "In 300 metres, turn left. I should mention I have been guessing since the second roundabout, but my confidence has never been higher.";
+  "I have been following you for twenty minutes now, and honestly, your instincts are as good as mine, so turn left and let's find out together.";
 
 const outDir = process.env.OUTPUT_DIR ?? "/output";
 const target = join(outDir, "entry.txt");
