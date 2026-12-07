@@ -1,73 +1,46 @@
-// The GPS Has No Idea Where You Are — entry program (v2).
+// GPS entry, third draft.
 //
-// Writes a single original GPS one-liner to $OUTPUT_DIR/entry.txt
-// (default /output). The line flips the usual GPS role: the unit
-// cheerfully admits it has been following the driver for twenty
-// minutes, judges the driver's instincts as good as its own, and
-// suggests they find out together what is down the next turn —
-// the laugh comes from the situation and the machine's cheerful
-// confidence, not from a "recalculating" gag.
+// A navigation unit that has quietly given up leading: it has trailed
+// the driver for twenty minutes, rates the driver's instincts as equal
+// to its own, and proposes they discover the next turn together. The
+// joke lives in that cheerful surrender, not in any recalculating gag.
 //
-// v2 restructures the checks: validation is a single function that
-// collects every problem with the line, the written file is re-read
-// and checked for exactly one trailing newline, and the byte length
-// is verified to agree with the character length (pure ASCII line).
+// The program writes the line, and only the line, to the entry file
+// the scorer reads, then proves the file is exactly right before it
+// exits: one line, 1-200 characters, one trailing newline.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
-import { join } from "node:path";
+import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
-const LINE =
+const JOKE =
   "I have been following you for twenty minutes now, and honestly, your instincts are as good as mine, so turn left and let's find out together.";
 
-const outDir = process.env.OUTPUT_DIR ?? "/output";
-const target = join(outDir, "entry.txt");
+const out = process.env.OUTPUT_DIR ?? "/output";
+const dest = path.join(out, "entry.txt");
 
-function validateLine(text: string): string[] {
-  const problems: string[] = [];
-  if (text.length < 1 || text.length > 200) {
-    problems.push(`line is ${text.length} chars, must be 1-200`);
-  }
-  if (text.trim().length === 0) {
-    problems.push("line must not be only whitespace");
-  }
-  if (text.includes("\n") || text.includes("\r")) {
-    problems.push("line must be a single line");
-  }
-  return problems;
+function die(reason: string): never {
+  throw new Error(reason);
 }
 
-const problems = validateLine(LINE);
-if (problems.length > 0) {
-  throw new Error(`invalid GPS line: ${problems.join("; ")}`);
-}
+if (JOKE.length < 1) die("joke is empty");
+if (JOKE.length > 200) die(`joke is ${JOKE.length} characters, over the 200 limit`);
+if (JOKE.trim() === "") die("joke is only whitespace");
+if (JOKE.includes("\n") || JOKE.includes("\r")) die("joke must stay on one line");
 
-mkdirSync(outDir, { recursive: true });
+fs.mkdirSync(out, { recursive: true });
 
-// Remove only the previous entry file, never the output directory.
-if (existsSync(target)) {
-  rmSync(target);
-}
+// Only the old entry file goes, never the directory around it.
+if (fs.existsSync(dest)) fs.rmSync(dest);
 
-const payload = LINE + "\n";
-writeFileSync(target, payload, "utf8");
+fs.writeFileSync(dest, JOKE + "\n", "utf8");
 
-// Re-read the file and verify everything about what landed on disk.
-const roundTrip = readFileSync(target, "utf8");
-if (roundTrip !== payload) {
-  throw new Error("read-back mismatch: entry.txt differs from the GPS line");
-}
-if (!roundTrip.endsWith("\n") || roundTrip.slice(0, -1).includes("\n")) {
-  throw new Error("entry.txt must be exactly one line plus one trailing newline");
-}
-const fileProblems = validateLine(roundTrip.slice(0, -1));
-if (fileProblems.length > 0) {
-  throw new Error(`written line failed validation: ${fileProblems.join("; ")}`);
-}
-const byteLen = Buffer.byteLength(roundTrip, "utf8");
-if (byteLen !== roundTrip.length) {
-  throw new Error(`byte/char mismatch: ${byteLen} bytes vs ${roundTrip.length} chars`);
-}
+const saved = fs.readFileSync(dest, "utf8");
+if (saved !== JOKE + "\n") die("entry file does not match the joke");
+if (saved.split("\n").length !== 2) die("entry file must be one line plus one trailing newline");
+if (saved.slice(0, -1).length !== JOKE.length) die("written joke changed length");
 
-const sha = createHash("sha256").update(roundTrip, "utf8").digest("hex");
-console.log(`wrote ${target} (${roundTrip.length} chars, ${byteLen} bytes, sha256 ${sha})`);
+const bytes = Buffer.byteLength(saved, "utf8");
+if (bytes !== saved.length) die(`entry is ${bytes} bytes but ${saved.length} characters`);
+const digest = crypto.createHash("sha256").update(saved, "utf8").digest("hex");
+console.log(`entry.txt ready: ${saved.length} chars, ${bytes} bytes, sha256 ${digest}`);
